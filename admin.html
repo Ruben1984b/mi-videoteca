@@ -174,7 +174,7 @@ pre { background:#0f1015; padding:10px; border-radius:6px; border:1px solid #333
     <div class="row">
       <input type="text" id="searchInput" placeholder="Buscar por título, director o etiqueta..." aria-label="Buscar en catálogo">
       <label for="viewFilter" class="sr-only">Filtro de vista</label>
-      <select id="viewFilter"><option value="">Todos</option><option>Película</option><option>Serie</option><option>Documental</option><option value="hid">Ocultos</option><option value="nocover">Sin carátula</option><option value="trash">🗑 Papelera</option></select>
+      <select id="viewFilter"><option value="">Todos</option><option value="nolink">⭐ Pendientes de enlace</option><option>Película</option><option>Serie</option><option>Documental</option><option value="hid">Ocultos</option><option value="nocover">Sin carátula</option><option value="trash">🗑 Papelera</option></select>
     </div>
     <div class="tbl"><table>
       <thead><tr>
@@ -388,7 +388,7 @@ async function createTitle(title,url,category,tags,year,metaOverride,extra){
 /* ---------- Altas ---------- */
 $('btnAdd').onclick=async()=>{
   const title=$('addTitle').value.trim(),url=$('addUrl').value.trim();
-  if(!title||!url){$('addMsg').textContent='Falta el título o la URL.';return}
+  if(!title){$('addMsg').textContent='Falta el título.';return}
   const b=$('btnAdd');b.disabled=true;$('addMsg').textContent='Guardando…';
   try{
     await createTitle(title,url,$('addCategory').value,splitList($('addTags').value),$('addYear').value.trim(),null,formExtra());
@@ -460,7 +460,17 @@ function renderTable() {
     const tr=h('tr',{},
       h('td',{},chk),
       h('td',{},img),
-      h('td',{},h('strong',{textContent:(m.broken?'🚩 ':'')+(m.title||'')}),h('br'),h('small',{textContent:[m.category,m.lang,m.quality,...(m.tags||[])].filter(Boolean).join(' · ')})),
+      
+      // --- BLOQUE DEL TÍTULO CON LA ETIQUETA "SIN ENLACE" ---
+      h('td',{},
+        h('strong',{textContent:(m.broken?'🚩 ':'')+(m.title||'')}),
+        h('br'),
+        h('small',{textContent:[m.category,m.lang,m.quality,...(m.tags||[])].filter(Boolean).join(' · ')}),
+        // Si no hay URL, mostramos este badge naranja
+        !m.url ? h('span', {className:'badge', style:'background:#d97706;color:#fff;margin-left:8px;font-size:0.65rem;vertical-align:middle', textContent:'Sin enlace'}) : ''
+      ),
+      // ----------------------------------------------------
+      
       h('td',{textContent:m.director||'Sin datos'}),
       h('td',{},badge),
       h('td',{},h('span',{className:'badge '+(vis?'vis':'hid'),textContent:vis?'Visible':'Oculta'})),
@@ -468,6 +478,10 @@ function renderTable() {
 
     tr.dataset.search=[m.title,m.director,...(m.tags||[])].join(' ').toLowerCase();
     tr.dataset.cat=m.category||'';tr.dataset.vis=vis?'1':'0';tr.dataset.nocover=m.poster?'0':'1';tr.dataset.del=m.deleted?'1':'0';
+    
+    // NUEVO: Guardamos si tiene URL (1) o no (0) para que el filtro funcione
+    tr.dataset.url = m.url ? '1' : '0';
+    
     tb.append(tr);
   });
   filterTable();
@@ -477,9 +491,21 @@ function renderTable() {
 function filterTable(){
   const q=$('searchInput').value.toLowerCase().trim(),f=$('viewFilter').value;
   [...$('tbody').rows].forEach(r=>{
-    const ok=r.dataset.del===(f==='trash'?'1':'0')&&r.dataset.search.includes(q)&&(!f||f==='trash'||(f==='hid'?r.dataset.vis==='0':f==='nocover'?r.dataset.nocover==='1':r.dataset.cat===f));
+    // Comprobamos si la fila tiene enlace (añadimos este check)
+    const hasUrl = r.dataset.url === '1';
+    
+    const ok = r.dataset.del===(f==='trash'?'1':'0')
+      && r.dataset.search.includes(q)
+      && (!f 
+          || f==='trash' 
+          || (f==='hid' ? r.dataset.vis==='0' 
+          : f==='nocover' ? r.dataset.nocover==='1' 
+          : f==='nolink' ? !hasUrl 
+          : r.dataset.cat===f));
+          
     r.style.display=ok?'':'none';
   });
+  
   [...$('tbody').querySelectorAll('.row-chk')].forEach(chk => {
     if(chk.closest('tr').style.display === 'none') chk.checked = false;
   });

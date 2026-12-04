@@ -384,9 +384,9 @@ async function initApp() {
   appInited = true;
   currentUser = auth.currentUser;
 
-  db.collection('movies').onSnapshot(snap => {
+ db.collection('movies').onSnapshot(snap => {
     all = [];
-    snap.forEach(d => { const m = d.data(); if(m.visible!==false && !m.deleted) all.push({id:d.id, ...m, createdAt:millis(m.createdAt)}) });
+    snap.forEach(d => { const m = d.data(); if(m.visible!==false && !m.deleted && m.url) all.push({id:d.id, ...m, createdAt:millis(m.createdAt)}) });
     initGenres(); if(!playing) render();
   }, err => { console.error(err); if(!all.length) $('mainCatalog').innerHTML = '<div style="padding:20px">Error al cargar catálogo.</div>'; });
 
