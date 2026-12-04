@@ -365,7 +365,11 @@ async function enrich(title,category,year){
 const formExtra=()=>({lang:$('addLang').value,quality:$('addQuality').value});
 async function createTitle(title,url,category,tags,year,metaOverride,extra){
   const meta=metaOverride||await enrich(title,category,year);
-  const dupe=movies.find(m=>!m.deleted&&(m.url===url||m.playlist===url||(meta.tmdbId&&m.tmdbId===meta.tmdbId)));
+  const dupe=movies.find(m=>!m.deleted && (
+    (url && (m.url === url || m.playlist === url)) || 
+    (meta.tmdbId && m.tmdbId === meta.tmdbId)
+  ));
+
   if(dupe&&dupe.category==='Serie'&&category==='Serie'&&isYtList(url)&&dupe.playlist!==url){
     const s=Math.max(1,parseInt($('addSeason').value,10)||1);
     if(confirm('"'+dupe.title+'" ya existe. ¿Añadir estos episodios como temporada '+s+' a esa serie, sin crear otra carátula?')){
@@ -729,11 +733,18 @@ function candidateRow(c){
 $('tmSearch').onclick=searchTmdb;$('tmQuery').onkeydown=e=>{if(e.key==='Enter')searchTmdb()};
 $('btnPick').onclick=()=>{
   const title=$('addTitle').value.trim(),url=$('addUrl').value.trim(),cat=$('addCategory').value,year=$('addYear').value.trim();
-  if(!title||!url){$('addMsg').textContent='Falta el título o la URL.';return}
+  
+  // CORRECCIÓN: Solo exigimos el título. La URL puede estar vacía.
+  if(!title){
+    $('addMsg').textContent='Falta el título para buscar en TMDB.';
+    return;
+  }
+  
   openMatcher(title,cat,year,async meta=>{
     try{
       await createTitle(title,url,cat,splitList($('addTags').value),year,meta,formExtra());
-      ['addTitle','addUrl','addTags','addYear'].forEach(i=>$(i).value='');$('addMsg').textContent='✅ Añadido.';await loadTable(true);
+      ['addTitle','addUrl','addTags','addYear'].forEach(i=>$(i).value='');
+      $('addMsg').textContent='✅ Añadido.';await loadTable(true);
     }catch(e){$('addMsg').textContent='Error: '+e.message}
   });
 };
