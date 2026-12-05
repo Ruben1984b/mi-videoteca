@@ -10,10 +10,9 @@
 <meta name="robots" content="noindex,nofollow">
 <title>CineStream - Smart TV Player</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"></script>
-<!-- Scripts locales de Firebase -->
-<script src="/js/firebase-app.min.js"></script>
-<script src="/js/firebase-auth.min.js"></script>
-<script src="/js/firebase-firestore.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 <style>
 :root{--bg:#0b0c10;--card:#1a1c23;--accent:#e50914;--muted:#9e9ea7;--surface:rgba(255,255,255,.06)}
 body{margin:0;font-family:'Inter','Segoe UI',Roboto,sans-serif;background:var(--bg);color:#f5f5f7;overflow-x:hidden}
@@ -71,6 +70,7 @@ header{padding:15px 50px;display:flex;justify-content:space-between;align-items:
 .skeleton{background:#1a1c23;border-radius:8px;position:relative;overflow:hidden;min-width:170px;height:240px}
 .skeleton::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);animation:shimmer 1.5s infinite}
 @keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:700px){.hero-in{flex-direction:column;text-align:center}.hero img{width:100px}}
 @media(max-width:700px){header,.container{padding-left:15px;padding-right:15px}.modal-box{grid-template-columns:1fr;padding:16px}.modal-box img{max-width:140px;margin:0 auto}.search-input{width:100%}.modal{padding:0}}
 body{-webkit-tap-highlight-color:transparent}
@@ -109,7 +109,6 @@ body.mobile .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90
 #loginScreen{position:fixed;inset:0;background:var(--bg);z-index:2000;display:none;flex-direction:column;justify-content:center;align-items:center;padding:20px}
 #loadingScreen{position:fixed;inset:0;background:var(--bg);z-index:3000;display:flex;justify-content:center;align-items:center;flex-direction:column;color:var(--muted);gap:15px}
 #loadingScreen .spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,.1);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 #loginScreen .box{background:var(--card);padding:30px;border-radius:12px;width:100%;max-width:400px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center}
 #loginScreen h1{color:var(--accent);margin-top:0}
 #loginScreen input{width:100%;box-sizing:border-box;padding:12px;margin-bottom:15px;background:#0f1015;border:1px solid #333;color:#fff;border-radius:6px;font-size:1rem}
@@ -176,6 +175,14 @@ body.mobile .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90
     <div id="playerWrapper" class="player-wrapper" tabindex="-1">
       <iframe id="videoPlayer" src="" title="Reproductor de vídeo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
       <video id="hlsPlayer" controls playsinline></video>
+      
+      <!-- OVERLAY DE CARGA Y BUFFER -->
+      <div id="loadingOverlay" style="position:absolute;inset:0;background:rgba(0,0,0,0.75);display:none;flex-direction:column;justify-content:center;align-items:center;z-index:50;color:#fff;backdrop-filter:blur(4px)">
+        <div style="width:50px;height:50px;border:4px solid rgba(255,255,255,0.1);border-top-color:#e50914;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:15px"></div>
+        <div id="loadingText" style="font-weight:bold;font-size:1.1rem">Cargando vídeo...</div>
+        <div id="bufferText" style="font-size:0.85rem;color:#aaa;margin-top:5px"></div>
+      </div>
+
       <div id="osd" class="osd"><div id="osdTitle" class="osd-title"></div><div id="osdStatus" class="osd-status"></div><div class="osd-bar"><div id="osdFill" class="osd-fill"></div></div></div>
       <button id="btnInfo" class="pbtn" aria-label="Información y episodios">ℹ Info / Episodios</button>
       <button id="btnReport" class="pbtn" aria-label="Reportar enlace caído">🚩 Enlace caído</button>
@@ -218,22 +225,7 @@ body.mobile .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:90
   <div id="screensaver"><img id="ssImg" alt=""></div>
 </div>
 
-<script defer>
-  // --- DETECTOR DE ERRORES VISUAL ---
-window.addEventListener('error', function(e) {
-  const ls = document.getElementById('loadingScreen');
-  if (ls && ls.style.display !== 'none') {
-    ls.innerHTML = `
-      <div style="color:#f87171;text-align:center;padding:20px;font-family:sans-serif;max-width:80%">
-        <h2 style="margin-top:0">Error al cargar la app</h2>
-        <p style="font-size:0.9em;word-break:break-all">${e.message || 'Error desconocido'}</p>
-        <p style="font-size:0.8em;color:#888">Archivo: ${e.filename || 'Desconocido'}:${e.lineno || ''}</p>
-        <button onclick="location.reload()" style="padding:10px 20px;background:#e50914;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:10px">Recargar</button>
-      </div>
-    `;
-  }
-}, true);
-// ----------------------------------
+<script>
 firebase.initializeApp({
   apiKey:"AIzaSyBG9gTNx3DlYLWizwud5iS3grjCY_VJ4kY",authDomain:"mi-reproductor-privado.firebaseapp.com",
   projectId:"mi-reproductor-privado",storageBucket:"mi-reproductor-privado.firebasestorage.app",
@@ -266,62 +258,50 @@ auth.onAuthStateChanged(user => {
     }
   } catch (e) {
     console.error("Error al inicializar la app:", e);
-    $('loadingScreen').innerHTML = '<div style="color:#f87171;text-align:center">Error al cargar.<br><br><button onclick="location.reload()" style="padding:10px 20px;background:#e50914;color:#fff;border:none;border-radius:6px;cursor:pointer">Recargar página</button></div>';
+    $('loadingScreen').innerHTML = '<div style="color:#f87171;text-align:center">Error al cargar la app.<br><br><button onclick="location.reload()" style="padding:10px 20px;background:#e50914;color:#fff;border:none;border-radius:6px;cursor:pointer">Recargar</button></div>';
     $('loadingScreen').style.display = 'flex';
   }
 });
 
-// Fallback: si en 3s no se resolvió la sesión, mostrar login (por si falla la red)
 setTimeout(() => {
   if (!hasResolvedAuth) {
     $('loadingScreen').style.display = 'none';
     $('loginScreen').style.display = 'flex';
+    $('appContent').style.display = 'none';
+    $('loginErr').textContent = 'Aviso: La conexión con Firebase es lenta o está bloqueada.';
   }
 }, 3000);
+
+window.addEventListener('unhandledrejection', event => {
+  console.error('Promesa rechazada:', event.reason);
+  if (!hasResolvedAuth) {
+    $('loadingScreen').innerHTML = `<div style="color:#f87171;text-align:center;padding:20px;font-family:sans-serif">
+      <b>Error de conexión con Firebase</b><br>
+      <span style="font-size:0.8em">${event.reason?.message || event.reason}</span><br><br>
+      <button onclick="location.reload()" style="padding:10px 20px;background:#e50914;color:#fff;border:none;border-radius:6px;cursor:pointer">Recargar</button>
+    </div>`;
+  }
+});
 
 $('btnDoLogin').onclick = () => {
   $('loginErr').textContent = '';
   const email = $('loginEmail').value.trim(), pass = $('loginPass').value;
-  if (!email || !pass) {
-    $('loginErr').textContent = 'Escribe tu correo y contraseña.';
-    return;
-  }
+  if (!email || !pass) return;
 
   const b = $('btnDoLogin');
   b.disabled = true; b.textContent = 'Entrando...';
   isLoggingIn = true;
 
-  // Añadimos un temporizador de seguridad por si la red se queda colgada
-  const timeout = setTimeout(() => {
-    if (isLoggingIn) {
-      $('loginErr').textContent = '⚠️ La conexión está tardando demasiado. Revisa tu internet o desactiva el bloqueador de anuncios.';
-      b.disabled = false; b.textContent = 'Entrar'; 
-      isLoggingIn = false;
-    }
-  }, 8000);
-
   auth.signInWithEmailAndPassword(email, pass)
     .catch(e => {
-      clearTimeout(timeout);
-      console.error("Error de login:", e);
-      let msg = 'Error al iniciar sesión.';
-      if (e.code === 'auth/wrong-password') msg = 'Contraseña incorrecta';
-      else if (e.code === 'auth/user-not-found') msg = 'No existe cuenta con ese correo';
-      else if (e.code === 'auth/too-many-requests') msg = 'Demasiados intentos. Espera un poco.';
-      else if (e.code === 'auth/network-request-failed') msg = 'Fallo de red: Tu móvil está bloqueando la conexión a Firebase.';
-      else msg = 'Error: ' + e.message;
-      
-      $('loginErr').textContent = msg;
+      const msgs = {
+        'auth/wrong-password': 'Contraseña incorrecta',
+        'auth/user-not-found': 'No existe cuenta con ese correo',
+        'auth/too-many-requests': 'Demasiados intentos. Espera un poco.'
+      };
+      $('loginErr').textContent = msgs[e.code] || 'Error al iniciar sesión.';
     })
-    .then((userCredential) => {
-      clearTimeout(timeout);
-      if (!userCredential) return; // Si falló, el .catch ya lo gestionó
-    })
-    .finally(() => { 
-      b.disabled = false; 
-      b.textContent = 'Entrar'; 
-      isLoggingIn = false; 
-    });
+    .finally(() => { b.disabled = false; b.textContent = 'Entrar'; isLoggingIn = false; });
 };
 $('loginPass').onkeydown = e => { if(e.key === 'Enter') $('btnDoLogin').click(); };
 $('btnLogout').onclick = () => { if (confirm('¿Cerrar sesión?')) auth.signOut(); };
@@ -333,7 +313,7 @@ const h=(t,p={},...k)=>{const e=document.createElement(t);Object.assign(e,p);e.a
 const millis=c=>c&&c.toMillis?c.toMillis():c&&c.seconds?c.seconds*1000:c?(new Date(c).getTime()||0):0;
 const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
-// --- FUNCIÓN API (AÑADIR AQUÍ) ---
+// Función API
 async function api(path, params) {
   if (!auth.currentUser) throw new Error('Sesión cerrada');
   const token = await auth.currentUser.getIdToken();
@@ -341,8 +321,6 @@ async function api(path, params) {
   if (!r.ok) throw new Error(path + ' → HTTP ' + r.status);
   return r.json();
 }
-// ---------------------------------
-
 
 let all=[], filter='All', genre='', maxLen=0;
 let progress={}, watched=[], watchedDates={}, favs=[], epWatched={};
@@ -384,9 +362,15 @@ async function initApp() {
   appInited = true;
   currentUser = auth.currentUser;
 
- db.collection('movies').onSnapshot(snap => {
+  db.collection('movies').onSnapshot(snap => {
     all = [];
-    snap.forEach(d => { const m = d.data(); if(m.visible!==false && !m.deleted && m.url) all.push({id:d.id, ...m, createdAt:millis(m.createdAt)}) });
+    snap.forEach(d => { 
+      const m = d.data(); 
+      // Solo mostramos si no está oculta, no está borrada y TIENE URL
+      if(m.visible!==false && !m.deleted && m.url) {
+        all.push({id:d.id, ...m, createdAt:millis(m.createdAt)})
+      } 
+    });
     initGenres(); if(!playing) render();
   }, err => { console.error(err); if(!all.length) $('mainCatalog').innerHTML = '<div style="padding:20px">Error al cargar catálogo.</div>'; });
 
@@ -449,6 +433,25 @@ async function initApp() {
   addEventListener('message',handleYtMessage);
   setInterval(()=>{if(playing)saveProgress()},5000);
 
+  // Control de buffer
+  const v = $('hlsPlayer');
+  v.addEventListener('waiting', () => {
+    if (playing && $('hlsPlayer').style.display === 'block') {
+      $('loadingOverlay').style.display = 'flex';
+      $('loadingText').textContent = 'Cargando más vídeo...';
+    }
+  });
+  v.addEventListener('playing', () => {
+    $('loadingOverlay').style.display = 'none';
+  });
+  v.addEventListener('progress', () => {
+    if (v.buffered.length > 0 && v.duration > 0 && $('loadingOverlay').style.display === 'flex') {
+      const bufferedEnd = v.buffered.end(v.buffered.length - 1);
+      const percent = Math.round((bufferedEnd / v.duration) * 100);
+      $('bufferText').textContent = `Cargado: ${percent}%`;
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || !modalOpen()) return;
     const focusables = [...$('detailModal').querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length);
@@ -499,17 +502,7 @@ function card(m){
   if(pct>1)c.append(h('div',{className:'pbar'})),c.lastChild.style.width=pct+'%';
   c.append(h('div',{className:'card-title',textContent:m.title||''}));
   c.dataset.id=m.id;
-  
-  // EVENTO DE CLIC
-  c.onclick = () => {
-    try {
-      start(m);
-    } catch (error) {
-      console.error("Error al abrir la película:", error);
-      alert("Hubo un error al abrir los detalles. Revisa la consola (F12) para más información.");
-    }
-  };
-  
+  c.onclick = () => { try { start(m); } catch (error) { console.error("Error al abrir la película:", error); } };
   c.onfocus=()=>c.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
   return c;
 }
@@ -603,48 +596,34 @@ function renderEpisodes(m,focusIdx){
 const modalOpen=()=>$('detailModal').style.display==='flex';
 function openInfo(m){
   try {
-    // 1. Sanear los datos por si alguna película tiene campos raros (nulos, tipos incorrectos, etc.)
-    const title = String(m.title || 'Sin título');
-    const poster = String(m.poster || PH);
-    const overview = String(m.overview || 'Sin descripción disponible.');
-    
-    $('mTitle').textContent = title;
-    $('mPoster').src = poster;
-    $('mPoster').alt = title;
+    $('mTitle').textContent=m.title||'';
+    $('mPoster').src=m.poster||PH;
+    $('mPoster').alt=m.title||'';
 
-    // 2. Metadatos (Año, duración...)
     const meta = [];
-    if (m.year) meta.push(String(m.year));
-    if (m.runtime) meta.push(String(m.runtime) + ' min');
-    if (m.ageRating) meta.push(String(m.ageRating));
-    if (m.rating) meta.push('★ ' + String(m.rating));
-    if (m.lang) meta.push(String(m.lang));
-    if (m.quality) meta.push(String(m.quality));
-    if (Array.isArray(m.genres)) meta.push(...m.genres.map(String));
-    
-    $('mMeta').replaceChildren(...meta.map(x => h('span', {textContent: x})));
+    if (m.year) meta.push(m.year);
+    if (m.runtime) meta.push(m.runtime + ' min');
+    if (m.ageRating) meta.push(m.ageRating);
+    if (m.rating) meta.push('★ ' + m.rating);
+    if (m.lang) meta.push(m.lang);
+    if (m.quality) meta.push(m.quality);
+    if (m.genres && m.genres.length) meta.push(...m.genres);
+    $('mMeta').replaceChildren(...meta.map(x => h('span', {textContent:x})));
 
-    $('mOverview').textContent = overview;
+    $('mOverview').textContent = m.overview || 'Sin descripción disponible.';
 
-    // 3. Chips de Director y Reparto (asegurando que siempre sean strings)
-    const chips = (el, names) => {
-      if (!Array.isArray(names)) names = String(names || '').split(',');
-      names = names.map(s => String(s).trim()).filter(x => x && x !== 'Desconocido' && x !== 'undefined');
-      if (names.length) el.replaceChildren(...names.map(n => h('button', {className:'chip', textContent: n, onclick: () => searchBy(n)})));
-      else el.textContent = '—';
+    const chips=(el,names)=>{
+      names = names.map(s=>String(s).trim()).filter(x=>x&&x!=='Desconocido');
+      if (names.length) el.replaceChildren(...names.map(n=>h('button',{className:'chip',textContent:n,onclick:()=>searchBy(n)})));
+      else el.textContent='—';
     };
-    chips($('mDirector'), m.director);
-    chips($('mCast'), m.cast);
+    chips($('mDirector'), String(m.director||'').split(','));
+    chips($('mCast'), Array.isArray(m.cast) ? m.cast : String(m.cast||'').split(','));
 
-    // 4. Episodios (si los hay)
-    const eps = Array.isArray(m.episodes) ? m.episodes : [];
-    const box = $('mEps'); box.replaceChildren();
-    if (eps.length) {
-      renderEpisodes(m);
-    }
+    const eps=m.episodes||[],box=$('mEps');box.replaceChildren();
+    renderEpisodes(m);
     setContinue(m);
 
-    // 5. Recomendaciones TMDB
     if (m.tmdbId) {
       $('mRecs').innerHTML = '<div style="color:var(--muted);font-size:.8rem;margin-top:15px">Buscando recomendaciones...</div>';
       api('tmdb', { mode: 'recommendations', id: m.tmdbId, type: m.category === 'Serie' ? 'tv' : 'movie' })
@@ -661,40 +640,24 @@ function openInfo(m){
         }).catch(() => $('mRecs').innerHTML = '');
     } else { $('mRecs').innerHTML = ''; }
 
-    // 6. Botones de Favorito y Visto
-    const f = $('btnFav');
-    f.textContent = favs.includes(m.id) ? '★ Quitar de Mi lista' : '☆ Añadir a Mi lista';
-    f.onclick = () => {
-      favs = favs.includes(m.id) ? favs.filter(i => i !== m.id) : [...favs, m.id];
-      syncFav(m.id, favs.includes(m.id));
-      openInfo(m);
-      if(!playing) render();
-    };
+    const f=$('btnFav');f.textContent=favs.includes(m.id)?'★ Quitar de Mi lista':'☆ Añadir a Mi lista';
+    f.onclick=()=>{favs=favs.includes(m.id)?favs.filter(i=>i!==m.id):[...favs,m.id];syncFav(m.id, favs.includes(m.id));openInfo(m);if(!playing)render()};
     
-    const w = $('btnWatched');
-    w.textContent = watched.includes(m.id) ? '✕ Marcar como no visto' : '✓ Marcar como visto';
-    w.onclick = () => {
-      watched = watched.includes(m.id) ? watched.filter(i => i !== m.id) : [...watched, m.id];
+    const w=$('btnWatched');w.textContent=watched.includes(m.id)?'✕ Marcar como no visto':'✓ Marcar como visto';
+    w.onclick=()=>{
+      watched=watched.includes(m.id)?watched.filter(i=>i!==m.id):[...watched,m.id];
       syncWatched(m.id, watched.includes(m.id));
-      if(eps.length){ 
-        epWatched[m.id] = watched.includes(m.id) ? eps.map(e => e.url) : [];
-        syncEpWatched(m.id, epWatched[m.id]);
-      }
-      openInfo(m);
-      if(!playing) render();
+      if(m.episodes&&m.episodes.length){epWatched[m.id]=watched.includes(m.id)?m.episodes.map(e=>e.url):[];syncEpWatched(m.id, epWatched[m.id])}
+      openInfo(m);if(!playing)render()
     };
 
-    // 7. FORZAR APERTURA DE LA VENTANA
-    // Quitamos el if(!modalOpen()) por si se quedó pillada de una vez anterior
-    sessionStorage.setItem('cs_scrollY', window.scrollY);
-    if (!history.state || !history.state.m) history.pushState({m:1}, '');
-    $('detailModal').style.display = 'flex';
-    
-    // Enfocar el botón de reproducir para la TV
-    setTimeout(() => { $('btnPlay').focus(); }, 100);
-
+    if(!modalOpen()){
+      sessionStorage.setItem('cs_scrollY', window.scrollY);
+      history.pushState({m:1},''); $('detailModal').style.display='flex';
+    }
+    $('btnPlay').focus();
   } catch (error) {
-    console.error("Error crítico abriendo la película:", m.title, error);
+    console.error("Error abriendo la película:", m.title, error);
     alert("Hubo un error al cargar los detalles de esta película en concreto. Revisa la consola (F12).");
   }
 }
@@ -721,12 +684,13 @@ function embedUrl(raw,start){
   if(u.endsWith('.m3u8')) return {hls:true, url:u};
   return{url:u};
 }
+
 function start(m){
   lastId=m.id;
-  openInfo(m); // Abre siempre la ventana de detalles, sin importar si es peli o serie
+  openInfo(m);
 }
 
-function play(m,ep){
+async function play(m, ep){
   const eps=m.episodes||[];
   if(eps.length)ep=ep==null?(progress['ep:'+m.id]|0):ep;
   const src=eps.length?eps[ep]:m;
@@ -742,13 +706,66 @@ function play(m,ep){
   const playerIframe = $('videoPlayer');
   const playerHls = $('hlsPlayer');
 
-  if (e.hls) {
+  // --- EXTRACTOR DE OK.RU (FASE 2) ---
+  if (src.url.includes('ok.ru/')) {
+      playerIframe.style.display = 'none';
+      playerHls.style.display = 'block';
+      $('loadingOverlay').style.display = 'flex';
+      $('loadingText').textContent = 'Conectando con OK.RU...';
+      $('bufferText').textContent = '';
+
+      try {
+          const data = await api('okru-stream', { url: src.url });
+          $('loadingText').textContent = 'Preparando el vídeo...';
+
+          if (data.type === 'hls' || data.url.includes('.m3u8')) {
+              if (Hls.isSupported()) {
+                  if(hls) hls.destroy();
+                  // HLS OPTIMIZADO (FASE 1)
+                  hls = new Hls({
+                      maxBufferLength: 30, maxMaxBufferLength: 60, maxStarvationDelay: 0, capLevelToPlayerSize: true,
+                      manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 2,
+                      levelLoadingTimeOut: 10000, levelLoadingMaxRetry: 4,
+                      fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6
+                  });
+                  hls.loadSource(data.url);
+                  hls.attachMedia(playerHls);
+                  hls.on(Hls.Events.MANIFEST_PARSED, () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+                  hls.on(Hls.Events.ERROR, (event, data) => {
+                      if (data.fatal) { console.error("Error fatal HLS:", data); $('loadingOverlay').style.display = 'none'; osd('⚠ Error al cargar el vídeo de OK.RU'); }
+                  });
+              } else if (playerHls.canPlayType('application/vnd.apple.mpegurl')) {
+                  playerHls.src = data.url;
+                  playerHls.addEventListener('loadedmetadata', () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+              }
+          } else {
+              playerHls.src = data.url;
+              playerHls.addEventListener('loadedmetadata', () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+          }
+          cur = {t:0, d:0, state:-1, yt:false};
+      } catch(err) {
+          console.error("Error cargando OK.RU:", err);
+          $('loadingOverlay').style.display = 'none';
+          playerHls.style.display = 'none';
+          playerIframe.style.display = 'block';
+          const embed = embedUrl(src.url, from);
+          playerIframe.src = embed.url;
+      }
+  } 
+  // --- FIN EXTRACTOR OK.RU ---
+  else if (e.hls) {
       playerIframe.style.display = 'none';
       playerHls.style.display = 'block';
       playerHls.src = e.url;
       if (Hls.isSupported()) {
           if(hls) hls.destroy();
-          hls = new Hls();
+          // HLS OPTIMIZADO (FASE 1)
+          hls = new Hls({
+              maxBufferLength: 30, maxMaxBufferLength: 60, maxStarvationDelay: 0, capLevelToPlayerSize: true,
+              manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 2,
+              levelLoadingTimeOut: 10000, levelLoadingMaxRetry: 4,
+              fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6
+          });
           hls.loadSource(e.url);
           hls.attachMedia(playerHls);
           hls.on(Hls.Events.MANIFEST_PARSED, () => { playerHls.play(); });
@@ -761,7 +778,7 @@ function play(m,ep){
       if(hls) { hls.destroy(); hls = null; }
       playerHls.style.display = 'none';
       playerIframe.style.display = 'block';
-
+      
       const embed = embedUrl(src.url, from);
       cur = {t:from, d:p.d, state:-1, yt:!!embed.yt};
       playerIframe.onload = () => { if(cur.yt) playerIframe.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}','*') };
@@ -871,6 +888,7 @@ function endPlayback(){
   $('videoPlayer').src='';
   $('hlsPlayer').pause(); $('hlsPlayer').src='';
   if(hls) { hls.destroy(); hls = null; }
+  $('loadingOverlay').style.display = 'none';
 
   $('playerWrapper').style.display='none';
   ['osd','btnInfo','btnReport','btnEnh','btnNextEp'].forEach(i=>$(i).style.display='none');
