@@ -703,10 +703,39 @@ async function play(m, ep){
   active={m,ep,key:eps.length?m.id+'#'+ep:m.id};
   const p=prog(active.key),from=p.d&&p.t>p.d-30?0:p.t;
 
+  // 1. CERRAR EL MODAL Y CAMBIAR EL ESTADO INMEDIATAMENTE (Antes del await)
+  if(modalOpen()){
+    $('detailModal').style.display = 'none'; 
+    history.replaceState({p:1},'');
+  } else if(!playing) {
+    history.pushState({p:1},'');
+  }
+
+  // 2. PREPARAR LA UI DEL REPRODUCTOR
   const playerIframe = $('videoPlayer');
   const playerHls = $('hlsPlayer');
+  const w = $('playerWrapper');
+  
+  w.style.display = 'block';
+  const fs = (!IS_MOBILE && w.requestFullscreen) && w.requestFullscreen(); 
+  if(fs) fs.catch(()=>{});
+  
+  w.focus(); 
+  window.scrollTo({top:0});
+  
+  playing = true; 
+  resetIdle(); 
+  document.body.classList.add('playing');
+  if(navigator.wakeLock && !wl) navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{});
+  
+  UI_IDS.forEach(i=>$(i).style.display='none');
+  const sn = !eps.length && sagaNext(m);
+  $('btnNextEp').textContent = sn ? '▶ Siguiente de la saga' : '▶ Siguiente episodio';
+  nextAvail = !!((eps.length && ep+1 < eps.length) || sn); 
+  $('btnNextEp').style.display='none';
+  osd('▶ Reproduciendo', m.title + (eps.length ? ' · ' + (src.title || 'Episodio '+(ep+1)) : ''));
 
-  // --- EXTRACTOR DE OK.RU (FASE 2) ---
+  // 3. AHORA CARGAMOS EL VÍDEO (Aquí sí puede tardar)
   if (src.url.includes('ok.ru/')) {
       playerIframe.style.display = 'none';
       playerHls.style.display = 'block';
@@ -721,7 +750,6 @@ async function play(m, ep){
           if (data.type === 'hls' || data.url.includes('.m3u8')) {
               if (Hls.isSupported()) {
                   if(hls) hls.destroy();
-                  // HLS OPTIMIZADO (FASE 1)
                   hls = new Hls({
                       maxBufferLength: 30, maxMaxBufferLength: 60, maxStarvationDelay: 0, capLevelToPlayerSize: true,
                       manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 2,
@@ -732,7 +760,15 @@ async function play(m, ep){
                   hls.attachMedia(playerHls);
                   hls.on(Hls.Events.MANIFEST_PARSED, () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
                   hls.on(Hls.Events.ERROR, (event, data) => {
-                      if (data.fatal) { console.error("Error fatal HLS:", data); $('loadingOverlay').style.display = 'none'; osd('⚠ Error al cargar el vídeo de OK.RU'); }
+                      if (data.fatal) { 
+                          console.error("Error fatal HLS:", data); 
+                          $('loadingOverlay').style.display = 'none'; 
+                          osd('⚠ Error al cargar el vídeo de OK.RU'); 
+                          // Fallback a iframe si falla HLS
+                          playerHls.style.display = 'none';
+                          playerIframe.style.display = 'block';
+                          playerIframe.src = embedUrl(src.url, from).url;
+                      }
                   });
               } else if (playerHls.canPlayType('application/vnd.apple.mpegurl')) {
                   playerHls.src = data.url;
@@ -752,14 +788,12 @@ async function play(m, ep){
           playerIframe.src = embed.url;
       }
   } 
-  // --- FIN EXTRACTOR OK.RU ---
   else if (e.hls) {
+      if(hls) { hls.destroy(); hls = null; }
       playerIframe.style.display = 'none';
       playerHls.style.display = 'block';
       playerHls.src = e.url;
       if (Hls.isSupported()) {
-          if(hls) hls.destroy();
-          // HLS OPTIMIZADO (FASE 1)
           hls = new Hls({
               maxBufferLength: 30, maxMaxBufferLength: 60, maxStarvationDelay: 0, capLevelToPlayerSize: true,
               manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 2,
@@ -786,16 +820,6 @@ async function play(m, ep){
   }
 
   applyEnh();
-  const w=$('playerWrapper'); w.style.display='block';
-  const fs=(!IS_MOBILE&&w.requestFullscreen)&&w.requestFullscreen(); fs&&fs.catch&&fs.catch(()=>{});
-  w.focus(); window.scrollTo({top:0});
-  playing=true; resetIdle(); document.body.classList.add('playing');
-  if(navigator.wakeLock&&!wl)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{});
-  UI_IDS.forEach(i=>$(i).style.display='none');
-  const sn=!eps.length&&sagaNext(m);
-  $('btnNextEp').textContent=sn?'▶ Siguiente de la saga':'▶ Siguiente episodio';
-  nextAvail=!!((eps.length&&ep+1<eps.length)||sn); $('btnNextEp').style.display='none';
-  osd('▶ Reproduciendo',m.title+(eps.length?' · '+(src.title||'Episodio '+(ep+1)):''));
 }
 
 function sagaNext(m){
