@@ -736,6 +736,7 @@ async function play(m, ep){
   osd('▶ Reproduciendo', m.title + (eps.length ? ' · ' + (src.title || 'Episodio '+(ep+1)) : ''));
 
   // 3. AHORA CARGAMOS EL VÍDEO (Aquí sí puede tardar)
+    // --- EXTRACTOR DE OK.RU ---
   if (src.url.includes('ok.ru/')) {
       playerIframe.style.display = 'none';
       playerHls.style.display = 'block';
@@ -747,24 +748,35 @@ async function play(m, ep){
           const data = await api('okru-stream', { url: src.url });
           $('loadingText').textContent = 'Preparando el vídeo...';
 
+          // Configuración CONSERVADORA para TV Box
+          const hlsConfig = {
+              maxBufferLength: 20, maxMaxBufferLength: 30, backBufferLength: 30,
+              capLevelToPlayerSize: true, abrEwmaDefaultEstimate: 400000, abrBandWidthUpFactor: 0.6,
+              manifestLoadingTimeOut: 15000, manifestLoadingMaxRetry: 3,
+              levelLoadingTimeOut: 15000, levelLoadingMaxRetry: 3,
+              fragLoadingTimeOut: 25000, fragLoadingMaxRetry: 5
+          };
+
+          const onReady = () => {
+              playerHls.play();
+              playerHls.muted = false; // FORZAR AUDIO
+              playerHls.volume = 1.0;
+              $('loadingOverlay').style.display = 'none';
+          };
+
           if (data.type === 'hls' || data.url.includes('.m3u8')) {
               if (Hls.isSupported()) {
                   if(hls) hls.destroy();
-                  hls = new Hls({
-                      maxBufferLength: 30, maxMaxBufferLength: 60, maxStarvationDelay: 0, capLevelToPlayerSize: true,
-                      manifestLoadingTimeOut: 10000, manifestLoadingMaxRetry: 2,
-                      levelLoadingTimeOut: 10000, levelLoadingMaxRetry: 4,
-                      fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6
-                  });
+                  hls = new Hls(hlsConfig);
                   hls.loadSource(data.url);
                   hls.attachMedia(playerHls);
-                  hls.on(Hls.Events.MANIFEST_PARSED, () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+                  hls.on(Hls.Events.MANIFEST_PARSED, onReady);
                   hls.on(Hls.Events.ERROR, (event, data) => {
                       if (data.fatal) { 
                           console.error("Error fatal HLS:", data); 
                           $('loadingOverlay').style.display = 'none'; 
-                          osd('⚠ Error al cargar el vídeo de OK.RU'); 
-                          // Fallback a iframe si falla HLS
+                          osd('⚠ Error al cargar el vídeo de OK.RU');
+                          // Fallback al iframe
                           playerHls.style.display = 'none';
                           playerIframe.style.display = 'block';
                           playerIframe.src = embedUrl(src.url, from).url;
@@ -772,11 +784,11 @@ async function play(m, ep){
                   });
               } else if (playerHls.canPlayType('application/vnd.apple.mpegurl')) {
                   playerHls.src = data.url;
-                  playerHls.addEventListener('loadedmetadata', () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+                  playerHls.addEventListener('loadedmetadata', onReady);
               }
           } else {
               playerHls.src = data.url;
-              playerHls.addEventListener('loadedmetadata', () => { playerHls.play(); $('loadingOverlay').style.display = 'none'; });
+              playerHls.addEventListener('loadedmetadata', onReady);
           }
           cur = {t:0, d:0, state:-1, yt:false};
       } catch(err) {
